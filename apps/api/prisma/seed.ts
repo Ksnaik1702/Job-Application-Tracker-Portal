@@ -1,0 +1,4 @@
+import { PrismaClient } from '@prisma/client';
+const db=new PrismaClient();
+async function main(){const email=process.env.SEED_EMAIL||'demo@example.com';const existing=await db.user.findUnique({where:{email}});if(existing)return;const bcrypt=await import('bcrypt');const user=await db.user.create({data:{email,name:'Demo User',password:await bcrypt.hash(process.env.SEED_PASSWORD||'ChangeMe123!',12)}});const company=await db.company.create({data:{userId:user.id,name:'Example Technologies',website:'https://example.com',location:'Remote'}});await db.application.createMany({data:[{userId:user.id,companyId:company.id,roleTitle:'Frontend Engineer',stage:'APPLIED',location:'Remote',source:'Careers page',url:'https://example.com/jobs/frontend'},{userId:user.id,companyId:company.id,roleTitle:'Product Engineer Intern',stage:'SAVED',location:'Bengaluru'}]});}
+main().finally(()=>db.$disconnect());

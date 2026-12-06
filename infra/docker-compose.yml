@@ -1,0 +1,77 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-jobtracker}
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-jobtracker}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    volumes: ["redisdata:/data"]
+  rustfs:
+    image: rustfs/rustfs:latest
+    command: ["/data"]
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-rustfs-local-access-key}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-rustfs-local-secret-key}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["rustfsdata:/data"]
+  nlp:
+    build:
+      context: ..
+      dockerfile: apps/nlp/Dockerfile
+    ports: ["8000:8000"]
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-jobtracker}?schema=public
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-long-random-secret-before-deploy}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      NLP_URL: http://nlp:8000
+      WEB_ORIGIN: http://localhost:3000
+      S3_ENDPOINT: http://rustfs:9000
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+      S3_REGION: us-east-1
+      S3_BUCKET: job-documents
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-rustfs-local-access-key}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-rustfs-local-secret-key}
+      UPLOAD_DIR: /app/uploads
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+      rustfs: { condition: service_started }
+      nlp: { condition: service_started }
+    command: ["sh", "-c", "npx prisma db push --schema apps/api/prisma/schema.prisma && node apps/api/dist/src/main.js"]
+    ports: ["3001:3001"]
+    volumes: ["uploads:/app/uploads"]
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_URL: http://api:3001
+    environment:
+      API_URL: http://api:3001
+    depends_on: [api]
+    ports: ["3000:3000"]
+volumes:
+  pgdata:
+  redisdata:
+  rustfsdata:
+  uploads:
+
+

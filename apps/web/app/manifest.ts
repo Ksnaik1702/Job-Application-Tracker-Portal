@@ -1,0 +1,1 @@
+export default function manifest(){return {name:'Applywise Job Application Tracker',short_name:'Applywise',description:'Keep your job search moving.',start_url:'/',display:'standalone',background_color:'#f7f8fa',theme_color:'#596be8',icons:[]}}

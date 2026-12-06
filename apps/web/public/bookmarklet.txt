@@ -1,0 +1,1 @@
+javascript:(()=>{const app='http://localhost:3000';const text=prompt('Paste the job description');if(text!==null)window.open(app+'/?quickAdd=1&url='+encodeURIComponent(location.href)+'&text='+encodeURIComponent(text),'_blank')})()
